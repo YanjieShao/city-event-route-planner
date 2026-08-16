@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cr-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: city_route
+      MYSQL_USER: cityroute
+      MYSQL_PASSWORD: cityroute
+      TZ: UTC
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      # 3307 so this can sit next to Fair Ticketing on 3306.
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    container_name: cr-api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/city_route?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC
+      SPRING_DATASOURCE_USERNAME: cityroute
+      SPRING_DATASOURCE_PASSWORD: cityroute
+      CR_CORS_ORIGINS: http://localhost:5173
+      CR_SEED_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql-data:

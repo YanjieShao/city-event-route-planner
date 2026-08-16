@@ -1,0 +1,2 @@
+ALTER TABLE itineraries
+    ADD COLUMN optimization_mode VARCHAR(32) NOT NULL DEFAULT 'PRIORITY_FIRST';
