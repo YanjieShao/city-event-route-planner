@@ -21,6 +21,7 @@ services:
       retries: 20
 
   api:
+    profiles: ["api"]
     build: .
     container_name: cr-api
     environment:
