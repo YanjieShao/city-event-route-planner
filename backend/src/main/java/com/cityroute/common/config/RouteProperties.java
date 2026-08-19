@@ -13,8 +13,15 @@ public record RouteProperties(
         Seed seed,
         Osm osm,
         Llm llm,
-        Walking walking
+        Walking walking,
+        Geocode geocode
 ) {
+
+    public RouteProperties {
+        if (geocode == null) {
+            geocode = new Geocode(false, "https://nominatim.openstreetmap.org/search", Duration.ofSeconds(3));
+        }
+    }
 
     public record Security(String jwtSecret, Duration accessTokenTtl) {
     }
@@ -40,5 +47,11 @@ public record RouteProperties(
     }
 
     public record Walking(double kmPerHour, int maxLegMinutes) {
+    }
+
+    /**
+     * Hotel / address lookup via OSM Nominatim. Off in tests. Not Google Maps.
+     */
+    public record Geocode(boolean enabled, String nominatimUrl, Duration timeout) {
     }
 }

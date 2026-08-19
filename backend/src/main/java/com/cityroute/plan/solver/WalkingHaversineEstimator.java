@@ -26,13 +26,18 @@ public final class WalkingHaversineEstimator implements TravelTimeEstimator {
     }
 
     @Override
-    public Duration between(GeoPoint from, GeoPoint to) {
+    public TravelEstimate estimate(GeoPoint from, GeoPoint to) {
         double km = haversineKm(from, to);
         if (km < 0.01) {
-            return Duration.ZERO;
+            return new TravelEstimate(TravelMode.WALK, Duration.ZERO);
         }
         long minutes = (long) Math.ceil(km / kmPerHour * 60.0);
-        return Duration.ofMinutes(Math.max(1, minutes));
+        return new TravelEstimate(TravelMode.WALK, Duration.ofMinutes(Math.max(1, minutes)));
+    }
+
+    @Override
+    public Duration between(GeoPoint from, GeoPoint to) {
+        return estimate(from, to).duration();
     }
 
     public static double haversineKm(GeoPoint from, GeoPoint to) {

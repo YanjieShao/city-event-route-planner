@@ -45,9 +45,10 @@ export function LoginPage() {
         </button>
       </form>
       <p>
-        New here? <Link to="/register">Create an account</Link>
+        Anyone can create an account — saved trips stay on that login.{' '}
+        <Link to="/register">Create an account</Link>
       </p>
-      <p className="muted">Demo walker: walker@cityroute.local / password123</p>
+      <p className="muted">Shortcut for demos: walker@cityroute.local / password123</p>
     </section>
   )
 }

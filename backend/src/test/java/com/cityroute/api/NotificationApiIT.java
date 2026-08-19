@@ -4,6 +4,7 @@ import com.cityroute.notification.domain.Disruption;
 import com.cityroute.notification.impact.DisruptionType;
 import com.cityroute.notification.repository.DisruptionRepository;
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import com.cityroute.place.domain.Place;
 import com.cityroute.place.domain.PlaceCategory;
 import com.cityroute.place.repository.PlaceRepository;
@@ -67,7 +68,7 @@ class NotificationApiIT extends AbstractIntegrationTest {
                 .andReturn();
         String token = extractToken(login.getResponse().getContentAsString());
 
-        mvc.perform(post("/api/itineraries")
+        MvcResult saved = mvc.perform(post("/api/itineraries")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -80,7 +81,9 @@ class NotificationApiIT extends AbstractIntegrationTest {
                                   }
                                 }
                                 """.formatted(palace.getId())))
-                .andExpect(status().isCreated());
+                .andExpect(status().isCreated())
+                .andReturn();
+        long tripId = extractId(saved.getResponse().getContentAsString());
 
         MvcResult inbox = mvc.perform(get("/api/notifications").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -97,6 +100,39 @@ class NotificationApiIT extends AbstractIntegrationTest {
         mvc.perform(post("/api/notifications/" + id + "/read").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.readAt").isNotEmpty());
+
+        mvc.perform(get("/api/disruptions").param("city", "DUBLIN").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].affectedTrips[0].id").value((int) tripId))
+                .andExpect(jsonPath("$[0].affectedTrips[0].title").value("Temple Bar loop"));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/itineraries/" + tripId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/notifications").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value((int) id))
+                .andExpect(jsonPath("$[0].itineraryId").isEmpty());
+    }
+
+    @Test
+    void cityNoticesArePublicAndFilterByCity() throws Exception {
+        Disruption rain = new Disruption();
+        rain.setPublicKey("vltava-rain-test");
+        rain.setCity(City.PRAGUE);
+        rain.setType(DisruptionType.WEATHER);
+        rain.setTitle("Vltava valley rain");
+        rain.setDetail("City-wide rain.");
+        rain.setExtraWalkMinutes(10);
+        rain.setStartsAt(Instant.parse("2026-01-01T00:00:00Z"));
+        rain.setEndsAt(Instant.parse("2027-12-31T00:00:00Z"));
+        disruptions.save(rain);
+
+        mvc.perform(get("/api/disruptions").param("city", "PRAGUE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].city").value("PRAGUE"))
+                .andExpect(jsonPath("$[0].title").value("Vltava valley rain"))
+                .andExpect(jsonPath("$[0].affectedTrips").isEmpty());
     }
 
     private static String extractToken(String json) {

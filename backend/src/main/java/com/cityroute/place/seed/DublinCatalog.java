@@ -168,6 +168,7 @@ public final class DublinCatalog {
                                Consumer<Place> hours) {
         BigDecimal eur = new BigDecimal(admission);
         Place place = new Place(name, category, area, lat, lng, description, eur, free, stay, priority);
+        place.setCity(com.cityroute.place.domain.City.DUBLIN);
         hours.accept(place);
         return place;
     }

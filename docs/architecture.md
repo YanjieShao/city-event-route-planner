@@ -1,33 +1,42 @@
 # Architecture
 
 ```
-catalog search ──► candidates
-prefs + mode   ──► ItinerarySolver (pure Java)
-                     ├─ planned stops (arrive / wait / leave / walk)
-                     └─ skipped[] with a reason
-                 ──► Leaflet map + timeline
-                 ──► save (JWT) ──► DisruptionMatcher ──► inbox + mock SMS
+city + days + must-sees ──► MultiDayPlanner (pure Java)
+                              ├─ GeoClusterer splits the stay
+                              └─ ItinerarySolver per day
+                                   ├─ planned stops (arrive / wait / leave / walk or transit)
+                                   └─ skipped[] with a reason + category
+                           ──► Leaflet map (left) + day tabs (right)
+                           ──► save (JWT) ──► DisruptionMatcher ──► inbox + mock SMS
 ```
 
 `com.cityroute` is a modular monolith. Spring loads catalog rows and returns
-JSON. The solver and the disruption matcher do not depend on Spring.
+JSON. The solver, the multi-day planner, and the disruption matcher do not
+depend on Spring.
 
 | Package | Role |
 | --- | --- |
 | `common` | `Clock`, `{code, message, timestamp}` errors |
 | `auth` | Register / login / JWT (Nimbus, not jjwt) |
-| `place` | Dublin seed; `PoiCatalog` port for OSM Overpass |
-| `search` | Keyword / category / area / free / open-today, sort, page. The seed set is small, so filtering runs in memory |
-| `plan` | `ItinerarySolver`, `OptimizationMode`, Haversine walker, template/LLM explainer |
-| `itinerary` | Persist a generated day as `SAVED` (the `DRAFT` enum value is unused). Delete is allowed |
-| `notification` | Seeded incidents, matcher, inbox, `SmsGateway` |
+| `place` | Four-city seed; `City` enum; `PoiCatalog` port for OSM Overpass; `StayGeocoder` (Nominatim hotel lookup) |
+| `search` | Keyword / category / area / free / open-today, sort, page, `?city=` |
+| `plan` | `ItinerarySolver`, `MultiDayPlanner`, `OptimizationMode`, mixed walk/transit estimator |
+| `itinerary` | Persist a generated stay as `SAVED` (the `DRAFT` enum value is unused). Delete is allowed |
+| `notification` | Seeded incidents per city, matcher, inbox, `SmsGateway` |
 
-Time is stored UTC and shown as `Europe/Dublin`. Default origin is Grafton
-Street `(53.3420, -6.2597)`. Ticket prices in the catalog are euro.
+Time is stored UTC and shown in that city’s timezone (Dublin, Amsterdam,
+Prague, Kyoto — Kyoto uses `Asia/Tokyo`). Each city has its own default
+meeting point (Grafton Street, Dam Square, Old Town Square, Kawaramachi).
+Plan **Leave from** is a typeahead for that meeting point, a catalogue
+place, or a hotel from OSM Nominatim; the map only draws the chosen star,
+it is not how you pick the stay. Catalog prices use the city’s
+currency (`EUR` / `CZK` / `JPY`); the column is still `admission_eur`.
 
-Overpass (`cityroute.osm.enabled`) and the LLM (`OPENAI_API_KEY`) are off
-the solve path. Tests never turn them on. A blank API key keeps template
-copy for both the itinerary briefing and disruption SMS.
+Overpass (`cityroute.osm.enabled`) and Nominatim (`cityroute.geocode.enabled`)
+and the LLM (`OPENAI_API_KEY`) are off the solve path. Tests never turn
+Overpass or Nominatim on. A blank API key keeps template
+copy for disruption SMS. The plan response explanation is a short numeric
+summary, not a wall of skip lines.
 
 Solver rules: [solver.md](solver.md). Alerts: [alerts.md](alerts.md).
 HTTP: [api.md](api.md).

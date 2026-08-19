@@ -2,6 +2,7 @@ package com.cityroute.plan.config;
 
 import com.cityroute.common.config.RouteProperties;
 import com.cityroute.plan.solver.ItinerarySolver;
+import com.cityroute.plan.solver.MixedTransitEstimator;
 import com.cityroute.plan.solver.TravelTimeEstimator;
 import com.cityroute.plan.solver.WalkingHaversineEstimator;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +13,7 @@ public class SolverConfig {
 
     @Bean
     public TravelTimeEstimator travelTimeEstimator(RouteProperties properties) {
-        return new WalkingHaversineEstimator(properties.walking().kmPerHour());
+        return new MixedTransitEstimator(new WalkingHaversineEstimator(properties.walking().kmPerHour()));
     }
 
     @Bean

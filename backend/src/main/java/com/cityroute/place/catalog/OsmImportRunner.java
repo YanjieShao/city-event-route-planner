@@ -37,7 +37,7 @@ public class OsmImportRunner implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         int imported = 0;
         for (PoiCatalog.ImportedPoi poi : catalog.fetchDublinPois()) {
-            if (places.existsByOsmId(poi.osmId()) || places.findByName(poi.name()).isPresent()) {
+            if (places.existsByOsmId(poi.osmId()) || places.findByCityAndName(com.cityroute.place.domain.City.DUBLIN, poi.name()).isPresent()) {
                 continue;
             }
             PlaceCategory category = mapCategory(poi.categoryHint());
@@ -53,6 +53,7 @@ public class OsmImportRunner implements ApplicationRunner {
                     (int) StayDurations.of(category).toMinutes(),
                     2);
             place.setOsmId(poi.osmId());
+            place.setCity(com.cityroute.place.domain.City.DUBLIN);
             place.everyday(LocalTime.of(10, 0), LocalTime.of(17, 0));
             places.save(place);
             imported++;

@@ -35,7 +35,11 @@ public class Place {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 200)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private City city = City.DUBLIN;
+
+    @Column(nullable = false, length = 200)
     private String name;
 
     @Enumerated(EnumType.STRING)

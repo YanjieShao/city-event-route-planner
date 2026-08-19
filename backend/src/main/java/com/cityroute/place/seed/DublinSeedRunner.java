@@ -2,6 +2,7 @@ package com.cityroute.place.seed;
 
 import com.cityroute.common.config.RouteProperties;
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import com.cityroute.place.domain.EventOccurrence;
 import com.cityroute.place.domain.Place;
 import com.cityroute.place.domain.PlaceCategory;
@@ -23,6 +24,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -53,20 +55,60 @@ public class DublinSeedRunner implements ApplicationRunner {
         if (!properties.seed().enabled()) {
             return;
         }
-        if (places.count() == 0) {
-            places.saveAll(DublinCatalog.places());
-            log.info("Seeded {} Dublin places", places.count());
-        }
-        if (events.count() == 0) {
+        seedCity(City.DUBLIN, DublinCatalog.places());
+        seedCity(City.AMSTERDAM, AmsterdamCatalog.places());
+        seedCity(City.PRAGUE, PragueCatalog.places());
+        seedCity(City.KYOTO, KyotoCatalog.places());
+        if (events.countByCity(City.DUBLIN) == 0) {
             events.saveAll(todaysEvents());
-            log.info("Seeded {} events for today", events.count());
+            log.info("Seeded Dublin events");
         }
+        seedSimpleEvents(City.AMSTERDAM, "Rijksmuseum", PlaceCategory.EXHIBITION, Area.MUSEUMPLEIN,
+                "14:00", "15:00", "Gallery talk at the Rijksmuseum",
+                "A 60-minute talk in the Night Watch gallery. Same slot each day in this date range.");
+        seedSimpleEvents(City.PRAGUE, "Old Town Square", PlaceCategory.EVENT, Area.OLD_TOWN,
+                "12:00", "12:20", "Astronomical Clock chime tour",
+                "A 20-minute slot under the Orloj. Same noon tour each day in this date range.");
+        seedSimpleEvents(City.KYOTO, "Gion Shirakawa", PlaceCategory.EVENT, Area.GION,
+                "17:30", "18:15", "Gion lantern walk",
+                "A dusk walk along Shirakawa. Same evening slot each day in this date range.");
+        collapseDuplicateEvents();
+        markDailyFoodMarkets();
+    }
+
+    private void seedCity(City city, List<Place> catalog) {
+        Set<String> existing = places.findByCity(city).stream().map(Place::getName).collect(Collectors.toSet());
+        List<Place> missing = catalog.stream().filter(place -> !existing.contains(place.getName())).toList();
+        if (missing.isEmpty()) {
+            return;
+        }
+        places.saveAll(missing);
+        log.info("Seeded {} {} places", missing.size(), city.displayName());
+    }
+
+    private void seedSimpleEvents(City city, String placeName, PlaceCategory category, Area area,
+                                  String start, String end, String title, String description) {
+        if (events.countByCity(city) > 0) {
+            return;
+        }
+        Place host = places.findByCityAndName(city, placeName).orElse(null);
+        if (host == null) {
+            return;
+        }
+        ZoneId zone = city.zone();
+        LocalDate startDay = LocalDate.ofInstant(clock.instant(), zone);
+        EventOccurrence row = event(host, title, category, area, startDay, zone, start, end, 45,
+                "0", true, 3, description);
+        row.setRepeatsDaily(true);
+        row.setSeriesEndsAt(LocalDateTime.of(startDay.plusDays(9), LocalTime.parse(end)).atZone(zone).toInstant());
+        events.save(row);
+        log.info("Seeded repeating {} event {}", city.displayName(), title);
     }
 
     private List<EventOccurrence> todaysEvents() {
         ZoneId zone = ZoneId.of(properties.timezone());
         LocalDate day = LocalDate.ofInstant(clock.instant(), zone);
-        Map<String, Place> byName = places.findAll().stream()
+        Map<String, Place> byName = places.findByCity(City.DUBLIN).stream()
                 .collect(Collectors.toMap(Place::getName, Function.identity()));
         return List.of(
                 event(byName.get("National Gallery of Ireland"), "Lunchtime talk at the National Gallery",
@@ -121,10 +163,58 @@ public class DublinSeedRunner implements ApplicationRunner {
                                   double lat, double lng, String description) {
         LocalDateTime starts = LocalDateTime.of(day, LocalTime.parse(start));
         LocalDateTime ends = LocalDateTime.of(day, LocalTime.parse(end));
-        return new EventOccurrence(
+        EventOccurrence row = new EventOccurrence(
                 place, name, category, area, lat, lng,
                 starts.atZone(zone).toInstant(),
                 ends.atZone(zone).toInstant(),
                 stay, new BigDecimal(admission), free, description, priority);
+        if (category == PlaceCategory.FOOD) {
+            row.setRepeatsDaily(true);
+            row.setSeriesEndsAt(ends.atZone(zone).plusDays(9).toInstant());
+        }
+        return row;
+    }
+
+    private void collapseDuplicateEvents() {
+        Map<String, List<EventOccurrence>> groups = events.findAll().stream()
+                .collect(Collectors.groupingBy(event -> event.getCity() + "|" + event.getName() + "|"
+                        + Math.round(event.getLat() * 10_000) + "|" + Math.round(event.getLng() * 10_000)));
+        for (List<EventOccurrence> group : groups.values()) {
+            if (group.size() < 2) {
+                continue;
+            }
+            group.sort(java.util.Comparator.comparing(EventOccurrence::getId));
+            EventOccurrence keep = group.getFirst();
+            java.time.Instant last = keep.getEndsAt();
+            for (EventOccurrence row : group) {
+                if (row.getEndsAt().isAfter(last)) {
+                    last = row.getEndsAt();
+                }
+            }
+            keep.setRepeatsDaily(true);
+            keep.setSeriesEndsAt(last);
+            events.save(keep);
+            events.deleteAll(group.subList(1, group.size()));
+        }
+    }
+
+    private void markDailyFoodMarkets() {
+        for (EventOccurrence event : events.findAll()) {
+            if (event.getCategory() != PlaceCategory.FOOD) {
+                continue;
+            }
+            boolean dirty = false;
+            if (!event.isRepeatsDaily()) {
+                event.setRepeatsDaily(true);
+                dirty = true;
+            }
+            if (event.getSeriesEndsAt() == null) {
+                event.setSeriesEndsAt(event.getEndsAt().plus(java.time.Duration.ofDays(9)));
+                dirty = true;
+            }
+            if (dirty) {
+                events.save(event);
+            }
+        }
     }
 }

@@ -1,7 +1,7 @@
 package com.cityroute.search;
 
-import com.cityroute.common.config.RouteProperties;
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import com.cityroute.place.domain.Place;
 import com.cityroute.place.domain.PlaceCategory;
 import com.cityroute.place.repository.EventOccurrenceRepository;
@@ -16,7 +16,6 @@ import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -36,15 +35,7 @@ class CatalogSearchServiceTest {
 
     @BeforeEach
     void setUp() {
-        RouteProperties properties = new RouteProperties(
-                "Europe/Dublin",
-                new RouteProperties.Security("secret-secret-secret-secret-secret", Duration.ofHours(2)),
-                new RouteProperties.Cors(List.of("http://localhost:5173")),
-                new RouteProperties.Seed(false),
-                new RouteProperties.Osm(false, "http://localhost", Duration.ofSeconds(5)),
-                new RouteProperties.Llm("", "http://localhost", "gpt", Duration.ofSeconds(5)),
-                new RouteProperties.Walking(4.5, 45));
-        search = new CatalogSearchService(places, events, properties);
+        search = new CatalogSearchService(places, events);
     }
 
     @Test
@@ -56,11 +47,11 @@ class CatalogSearchServiceTest {
         when(places.findAllWithHours()).thenReturn(List.of(trinity, gallery));
         when(events.findAllWithPlace()).thenReturn(List.of());
 
-        Page<CatalogItem> mondayMuseums = search.search("trinity", PlaceCategory.MUSEUM, Area.GRAFTON,
+        Page<CatalogItem> mondayMuseums = search.search("trinity", City.DUBLIN, PlaceCategory.MUSEUM, Area.GRAFTON,
                 false, LocalDate.of(2026, 8, 17), "name", PageRequest.of(0, 10));
         assertThat(mondayMuseums.getContent()).extracting(CatalogItem::name).containsExactly("Trinity College");
 
-        Page<CatalogItem> mondayGalleries = search.search(null, PlaceCategory.GALLERY, null,
+        Page<CatalogItem> mondayGalleries = search.search(null, City.DUBLIN, PlaceCategory.GALLERY, null,
                 true, LocalDate.of(2026, 8, 17), "name", PageRequest.of(0, 10));
         assertThat(mondayGalleries.getContent()).isEmpty();
     }

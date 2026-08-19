@@ -12,6 +12,7 @@ import java.util.List;
 @TestPropertySource(properties = {
         "cityroute.seed.enabled=false",
         "cityroute.osm.enabled=false",
+        "cityroute.geocode.enabled=false",
         "cityroute.llm.api-key="
 })
 public abstract class AbstractIntegrationTest {

@@ -47,6 +47,10 @@ export function RegisterPage() {
           Create account
         </button>
       </form>
+      <p className="muted">
+        Each account has its own saved trips. Use a second email if you
+        want to check that itineraries do not leak between users.
+      </p>
       <p>
         Already have one? <Link to="/login">Sign in</Link>
       </p>

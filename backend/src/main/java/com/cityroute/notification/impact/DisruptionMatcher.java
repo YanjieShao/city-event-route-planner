@@ -36,7 +36,13 @@ public final class DisruptionMatcher {
     }
 
     private static boolean hitsStop(DisruptionFact disruption, VisitedStop stop) {
-        return disruption.area() == null || disruption.area() == stop.area();
+        if (disruption.area() == null) {
+            return true;
+        }
+        if (disruption.area() == stop.area()) {
+            return true;
+        }
+        return disruption.type() == DisruptionType.TRANSIT && stop.usedTransit();
     }
 
     private static boolean overlaps(Instant aStart, Instant aEnd, Instant bStart, Instant bEnd) {

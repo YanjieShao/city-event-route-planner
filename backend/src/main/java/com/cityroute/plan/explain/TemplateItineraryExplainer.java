@@ -25,7 +25,7 @@ public class TemplateItineraryExplainer implements ItineraryExplainer {
             text.append("This ").append(plan.mode().label())
                     .append(" day scores ").append(plan.score())
                     .append(" with ").append(plan.totalWalkMinutes())
-                    .append(" minutes of walking including the return to the start. ");
+                    .append(" minutes on the way including the return to the start. ");
             text.append("The order is ");
             for (int i = 0; i < plan.stops().size(); i++) {
                 PlannedStop stop = plan.stops().get(i);

@@ -13,7 +13,8 @@ public record StopCandidate(
         GeoPoint point,
         Duration stay,
         int priority,
-        List<TimeWindow> windows
+        List<TimeWindow> windows,
+        String description
 ) {
 
     public StopCandidate {
@@ -21,5 +22,19 @@ public record StopCandidate(
             throw new IllegalArgumentException("Priority must be 1..5");
         }
         windows = List.copyOf(windows);
+        description = description == null ? "" : description;
+    }
+
+    public StopCandidate(
+            String id,
+            String name,
+            PlaceCategory category,
+            String locationKey,
+            GeoPoint point,
+            Duration stay,
+            int priority,
+            List<TimeWindow> windows
+    ) {
+        this(id, name, category, locationKey, point, stay, priority, windows, "");
     }
 }

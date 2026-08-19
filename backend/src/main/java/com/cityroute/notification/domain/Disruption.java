@@ -3,6 +3,7 @@ package com.cityroute.notification.domain;
 import com.cityroute.notification.impact.DisruptionFact;
 import com.cityroute.notification.impact.DisruptionType;
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -33,6 +34,10 @@ public class Disruption {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
+    private City city = City.DUBLIN;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
     private DisruptionType type;
 
     @Enumerated(EnumType.STRING)
@@ -55,6 +60,6 @@ public class Disruption {
     private Instant endsAt;
 
     public DisruptionFact toFact() {
-        return new DisruptionFact(publicKey, type, area, startsAt, endsAt, extraWalkMinutes, title);
+        return new DisruptionFact(publicKey, type, city, area, startsAt, endsAt, extraWalkMinutes, title);
     }
 }

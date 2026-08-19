@@ -50,6 +50,10 @@ cityroute:
   walking:
     km-per-hour: 4.5
     max-leg-minutes: 45
+  geocode:
+    enabled: ${CR_GEOCODE_ENABLED:true}
+    nominatim-url: ${CR_NOMINATIM_URL:https://nominatim.openstreetmap.org/search}
+    timeout: PT3S
 
 logging:
   level:

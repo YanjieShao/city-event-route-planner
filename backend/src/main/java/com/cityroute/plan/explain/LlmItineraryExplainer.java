@@ -77,8 +77,8 @@ public class LlmItineraryExplainer implements ItineraryExplainer {
     }
 
     private static String systemPrompt() {
-        return "You write a short Dublin walking-day briefing. Use only the numbers in the user message. "
-                + "Do not invent times, scores, walk minutes, or skip reasons. Two or three sentences. English.";
+        return "You write a short city-trip briefing. Use only the numbers in the user message. "
+                + "Do not invent times, scores, travel minutes, or skip reasons. Two or three sentences. English.";
     }
 
     private static String userPrompt(ItineraryPlan plan) {

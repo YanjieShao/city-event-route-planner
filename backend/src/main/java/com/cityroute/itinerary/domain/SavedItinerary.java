@@ -1,6 +1,7 @@
 package com.cityroute.itinerary.domain;
 
 import com.cityroute.auth.domain.UserAccount;
+import com.cityroute.place.domain.City;
 import com.cityroute.plan.solver.OptimizationMode;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -39,6 +40,10 @@ public class SavedItinerary {
     @JoinColumn(name = "user_id")
     private UserAccount user;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private City city = City.DUBLIN;
+
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -52,11 +57,17 @@ public class SavedItinerary {
     @Column(name = "origin_lng", nullable = false)
     private double originLng;
 
+    @Column(name = "origin_name", length = 200)
+    private String originName;
+
     @Column(name = "start_at", nullable = false)
     private Instant startAt;
 
     @Column(name = "latest_return_at", nullable = false)
     private Instant latestReturnAt;
+
+    @Column(name = "day_count", nullable = false)
+    private int dayCount = 1;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "optimization_mode", nullable = false, length = 32)

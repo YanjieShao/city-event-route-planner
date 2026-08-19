@@ -32,10 +32,14 @@ public enum OptimizationMode {
         int count = Integer.compare(candidate.stopCount(), incumbent.stopCount());
         int score = Integer.compare(candidate.score(), incumbent.score());
         int shorterWalk = Integer.compare(incumbent.walkMinutes(), candidate.walkMinutes());
+        int lessWait = Integer.compare(incumbent.waitMinutes(), candidate.waitMinutes());
         return switch (this) {
-            case PRIORITY_FIRST -> score != 0 ? score > 0 : shorterWalk > 0;
-            case MAXIMUM_ATTRACTIONS -> count != 0 ? count > 0 : (score != 0 ? score > 0 : shorterWalk > 0);
-            case SHORTEST_DISTANCE -> count != 0 ? count > 0 : (shorterWalk != 0 ? shorterWalk > 0 : score > 0);
+            case PRIORITY_FIRST -> score != 0 ? score > 0
+                    : (shorterWalk != 0 ? shorterWalk > 0 : lessWait > 0);
+            case MAXIMUM_ATTRACTIONS -> count != 0 ? count > 0
+                    : (score != 0 ? score > 0 : (shorterWalk != 0 ? shorterWalk > 0 : lessWait > 0));
+            case SHORTEST_DISTANCE -> count != 0 ? count > 0
+                    : (shorterWalk != 0 ? shorterWalk > 0 : (score != 0 ? score > 0 : lessWait > 0));
         };
     }
 

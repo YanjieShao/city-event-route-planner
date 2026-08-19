@@ -1,6 +1,7 @@
 package com.cityroute.search;
 
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import com.cityroute.place.domain.DailyHours;
 import com.cityroute.place.domain.PlaceCategory;
 
@@ -12,6 +13,7 @@ import java.util.List;
 public record CatalogItem(
         String id,
         String kind,
+        City city,
         String name,
         PlaceCategory category,
         Area area,
@@ -25,7 +27,9 @@ public record CatalogItem(
         String locationKey,
         List<HoursJson> hours,
         Instant startsAt,
-        Instant endsAt
+        Instant endsAt,
+        boolean repeatsDaily,
+        Instant seriesEndsAt
 ) {
 
     public record HoursJson(int dayOfWeek, LocalTime opensAt, LocalTime closesAt) {

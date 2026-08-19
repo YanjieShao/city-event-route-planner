@@ -71,6 +71,28 @@ class PlanApiIT extends AbstractIntegrationTest {
     }
 
     @Test
+    void unknownVisitListIdsDoNotFailThePlan() throws Exception {
+        Place green = new Place("St Stephen's Green", PlaceCategory.PARK, Area.ST_STEPHENS_GREEN,
+                53.3382, -6.2591, "Park", BigDecimal.ZERO, true, 45, 3);
+        green.everyday(LocalTime.of(7, 0), LocalTime.of(22, 0));
+        green = places.save(green);
+
+        mvc.perform(post("/api/plans")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "origin": {"lat": 53.3420, "lng": -6.2597},
+                                  "startAt": "2026-08-17T08:00:00Z",
+                                  "latestReturnAt": "2026-08-17T18:00:00Z",
+                                  "mustSeeIds": ["place:%d", "event:24"],
+                                  "candidateIds": ["place:%d", "event:24"]
+                                }
+                                """.formatted(green.getId(), green.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops[0].candidateId").value("place:" + green.getId()));
+    }
+
+    @Test
     void echoesTheRequestedOptimizationMode() throws Exception {
         mvc.perform(post("/api/plans")
                         .contentType(MediaType.APPLICATION_JSON)

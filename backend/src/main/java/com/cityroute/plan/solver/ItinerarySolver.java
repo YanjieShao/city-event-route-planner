@@ -65,9 +65,27 @@ public final class ItinerarySolver {
                 skipped);
     }
 
-    public static int scoreOf(StopCandidate candidate, Set<PlaceCategory> preferred) {
-        int match = preferred.contains(candidate.category()) ? 5 : 0;
-        return candidate.priority() * 10 + match;
+    public static int scoreOf(StopCandidate candidate, PlanRequest request) {
+        int match = request.preferredCategories().contains(candidate.category()) ? 5 : 0;
+        return candidate.priority() * 10 + match + closingBonus(candidate, request.startAt());
+    }
+
+    private static int closingBonus(StopCandidate candidate, Instant startAt) {
+        if (candidate.stay().toMinutes() < 60) {
+            return 0;
+        }
+        int best = 0;
+        for (TimeWindow window : candidate.windows()) {
+            Instant lastStart = window.close().minus(candidate.stay());
+            if (lastStart.isBefore(startAt)) {
+                continue;
+            }
+            long slack = Duration.between(startAt, lastStart).toMinutes();
+            if (slack <= 150) {
+                best = Math.max(best, 12);
+            }
+        }
+        return best;
     }
 
     private Route searchExact(PlanRequest request, List<StopCandidate> candidates) {
@@ -75,7 +93,7 @@ public final class ItinerarySolver {
         int[] scores = new int[n];
         int totalScore = 0;
         for (int i = 0; i < n; i++) {
-            scores[i] = scoreOf(candidates.get(i), request.preferredCategories());
+            scores[i] = scoreOf(candidates.get(i), request);
             totalScore += scores[i];
         }
         List<Integer> order = new ArrayList<>();
@@ -136,6 +154,9 @@ public final class ItinerarySolver {
                 continue;
             }
             StopCandidate candidate = candidates.get(idx);
+            if (extraFillMeal(request, path, candidate)) {
+                continue;
+            }
             Leg leg = tryLeg(request, pos, now, candidate);
             if (leg == null) {
                 continue;
@@ -155,15 +176,16 @@ public final class ItinerarySolver {
                                 int walkMinutes,
                                 List<PlannedStop> path,
                                 SearchState state) {
-        int home = minutes(travel.between(pos, request.origin()));
-        if (!path.isEmpty() && home > request.maxLegWalkMinutes()) {
+        int home = path.isEmpty() ? 0 : travel.estimate(pos, request.origin()).minutes();
+        if (!path.isEmpty() && home > legLimit(request, pos, request.origin())) {
             return;
         }
         Instant back = now.plus(Duration.ofMinutes(home));
         if (back.isAfter(request.latestReturnAt())) {
             return;
         }
-        Route candidate = new Route(score, walkMinutes + (path.isEmpty() ? 0 : home), List.copyOf(path));
+        int wait = path.stream().mapToInt(PlannedStop::waitMinutes).sum();
+        Route candidate = new Route(score, walkMinutes + (path.isEmpty() ? 0 : home), wait, List.copyOf(path));
         if (request.mode().prefers(candidate, state.best)) {
             state.best = candidate;
         }
@@ -242,10 +264,14 @@ public final class ItinerarySolver {
     }
 
     Route simulate(PlanRequest request, List<StopCandidate> ordered) {
+        if (tooManyFillMeals(request, ordered)) {
+            return null;
+        }
         GeoPoint pos = request.origin();
         Instant now = request.startAt();
         int score = 0;
         int walk = 0;
+        int wait = 0;
         List<PlannedStop> stops = new ArrayList<>();
         for (StopCandidate candidate : ordered) {
             Leg leg = tryLeg(request, pos, now, candidate);
@@ -253,25 +279,27 @@ public final class ItinerarySolver {
                 return null;
             }
             stops.add(leg.stop());
-            score += scoreOf(candidate, request.preferredCategories());
+            score += scoreOf(candidate, request);
             walk += leg.stop().walkMinutes();
+            wait += leg.stop().waitMinutes();
             pos = candidate.point();
             now = leg.stop().departAt();
         }
-        int home = stops.isEmpty() ? 0 : minutes(travel.between(pos, request.origin()));
-        if (!stops.isEmpty() && home > request.maxLegWalkMinutes()) {
+        int home = stops.isEmpty() ? 0 : travel.estimate(pos, request.origin()).minutes();
+        if (!stops.isEmpty() && home > legLimit(request, pos, request.origin())) {
             return null;
         }
         Instant back = now.plus(Duration.ofMinutes(home));
         if (back.isAfter(request.latestReturnAt())) {
             return null;
         }
-        return new Route(score, walk + home, List.copyOf(stops));
+        return new Route(score, walk + home, wait, List.copyOf(stops));
     }
 
     private Leg tryLeg(PlanRequest request, GeoPoint from, Instant now, StopCandidate candidate) {
-        int walkMin = minutes(travel.between(from, candidate.point()));
-        if (walkMin > request.maxLegWalkMinutes()) {
+        TravelEstimate legTravel = travel.estimate(from, candidate.point());
+        int walkMin = legTravel.minutes();
+        if (walkMin > legLimit(request, from, candidate.point())) {
             return null;
         }
         Instant arrival = now.plus(Duration.ofMinutes(walkMin));
@@ -279,9 +307,18 @@ public final class ItinerarySolver {
         if (fit == null) {
             return null;
         }
-        int home = minutes(travel.between(candidate.point(), request.origin()));
+        int home = travel.estimate(candidate.point(), request.origin()).minutes();
+        if (home > legLimit(request, candidate.point(), request.origin())) {
+            return null;
+        }
         if (fit.depart().plus(Duration.ofMinutes(home)).isAfter(request.latestReturnAt())) {
             return null;
+        }
+        IncludeReason reason = IncludeReason.CITY_RANKING;
+        String detail = "Recommended from the city catalogue.";
+        if (closingBonus(candidate, request.startAt()) > 0) {
+            reason = IncludeReason.CLOSING_SOON;
+            detail = "Closes early enough that it needs a slot before other stops.";
         }
         PlannedStop stop = new PlannedStop(
                 candidate.id(),
@@ -291,7 +328,12 @@ public final class ItinerarySolver {
                 fit.depart(),
                 walkMin,
                 fit.waitMinutes(),
-                (int) candidate.stay().toMinutes());
+                (int) candidate.stay().toMinutes(),
+                candidate.category(),
+                legTravel.mode(),
+                candidate.description(),
+                reason,
+                detail);
         return new Leg(stop);
     }
 
@@ -311,7 +353,7 @@ public final class ItinerarySolver {
     }
 
     private SkippedStop explainSkip(PlanRequest request, StopCandidate candidate, Route best) {
-        int fromOrigin = minutes(travel.between(request.origin(), candidate.point()));
+        int fromOrigin = travel.estimate(request.origin(), candidate.point()).minutes();
         boolean anyWindow = false;
         boolean stayFitsSomewhere = false;
         for (TimeWindow window : candidate.windows()) {
@@ -326,28 +368,79 @@ public final class ItinerarySolver {
             }
         }
         if (!anyWindow) {
-            return new SkippedStop(candidate.id(), candidate.name(), SkipReason.CLOSED,
-                    "Not open during this day's window");
+            return skip(candidate, SkipReason.CLOSED,
+                    "Not open in this day's start/return window. Check the event or opening hours on the map.");
         }
-        if (fromOrigin > request.maxLegWalkMinutes()) {
-            return new SkippedStop(candidate.id(), candidate.name(), SkipReason.TOO_FAR,
-                    "Walking from the start would take " + fromOrigin + " minutes");
+        if (fromOrigin > legLimit(request, request.origin(), candidate.point())) {
+            return skip(candidate, SkipReason.TOO_FAR,
+                    "Travel from the start would take " + fromOrigin + " minutes");
         }
         if (!stayFitsSomewhere) {
-            return new SkippedStop(candidate.id(), candidate.name(), SkipReason.STAY_PAST_CLOSE,
+            return skip(candidate, SkipReason.STAY_PAST_CLOSE,
                     "The stay does not fit inside opening hours");
         }
         Leg alone = tryLeg(request, request.origin(), request.startAt(), candidate);
         if (alone == null) {
-            return new SkippedStop(candidate.id(), candidate.name(), SkipReason.CANNOT_RETURN,
+            return skip(candidate, SkipReason.CANNOT_RETURN,
                     "Visiting this stop would overshoot the latest return");
         }
         if (timedConflict(candidate, best)) {
-            return new SkippedStop(candidate.id(), candidate.name(), SkipReason.TIME_CONFLICT,
+            return skip(candidate, SkipReason.TIME_CONFLICT,
                     "Clashes with the times of the selected stops");
         }
-        return new SkippedStop(candidate.id(), candidate.name(), SkipReason.LOWER_PRIORITY,
-                request.mode().skipDetail());
+        return skip(candidate, SkipReason.LOWER_PRIORITY, request.mode().skipDetail());
+    }
+
+    private static boolean extraFillMeal(PlanRequest request,
+                                         List<PlannedStop> path,
+                                         StopCandidate candidate) {
+        if (!isMeal(candidate.category()) || request.lockedIds().contains(candidate.id())) {
+            return false;
+        }
+        long fillMeals = path.stream()
+                .filter(stop -> isMeal(stop.category()) && !request.lockedIds().contains(stop.candidateId()))
+                .count();
+        if (fillMeals >= 2) {
+            return true;
+        }
+        return !path.isEmpty() && isMeal(path.getLast().category());
+    }
+
+    private static boolean tooManyFillMeals(PlanRequest request, List<StopCandidate> ordered) {
+        int fillMeals = 0;
+        StopCandidate previous = null;
+        for (StopCandidate candidate : ordered) {
+            if (!isMeal(candidate.category())) {
+                previous = candidate;
+                continue;
+            }
+            if (!request.lockedIds().contains(candidate.id())) {
+                fillMeals++;
+            }
+            if (previous != null && isMeal(previous.category()) && !request.lockedIds().contains(candidate.id())) {
+                return true;
+            }
+            previous = candidate;
+        }
+        return fillMeals > 2;
+    }
+
+    /**
+     * Hotel / meeting-point commutes may be longer than a hop between sights.
+     */
+    static int legLimit(PlanRequest request, GeoPoint from, GeoPoint to) {
+        if (from.equals(request.origin()) || to.equals(request.origin())) {
+            return Math.max(request.maxLegWalkMinutes(), 120);
+        }
+        return request.maxLegWalkMinutes();
+    }
+
+    private static boolean isMeal(PlaceCategory category) {
+        return category == PlaceCategory.CAFE || category == PlaceCategory.FOOD;
+    }
+
+    private static SkippedStop skip(StopCandidate candidate, SkipReason reason, String detail) {
+        return new SkippedStop(candidate.id(), candidate.name(), reason, detail, candidate.category());
     }
 
     /**
@@ -392,7 +485,7 @@ public final class ItinerarySolver {
             }
             bestByLocation.put(candidate.locationKey(), winner);
             duplicates.add(new SkippedStop(loser.id(), loser.name(), SkipReason.DUPLICATE_LOCATION,
-                    "Same location as " + winner.name()));
+                    "Same location as " + winner.name(), loser.category()));
         }
         return new DedupResult(new ArrayList<>(bestByLocation.values()), duplicates);
     }
@@ -418,10 +511,10 @@ public final class ItinerarySolver {
         int nodes;
     }
 
-    record Route(int score, int walkMinutes, List<PlannedStop> stops) {
+    record Route(int score, int walkMinutes, int waitMinutes, List<PlannedStop> stops) {
 
         static Route empty() {
-            return new Route(0, 0, List.of());
+            return new Route(0, 0, 0, List.of());
         }
 
         int stopCount() {

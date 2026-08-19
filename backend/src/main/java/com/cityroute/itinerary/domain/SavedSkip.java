@@ -34,6 +34,9 @@ public class SavedSkip {
     @Column(nullable = false, length = 200)
     private String name;
 
+    @Column(length = 40)
+    private String category;
+
     @Column(nullable = false, length = 40)
     private String reason;
 

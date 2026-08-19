@@ -1,7 +1,8 @@
 import { api } from './client'
-import type { Area, CatalogItem, PlaceCategory, SpringPage } from './types'
+import type { Area, CatalogItem, CityId, PlaceCategory, SpringPage } from './types'
 
 export type CatalogQuery = {
+  city?: CityId
   q?: string
   category?: PlaceCategory | ''
   area?: Area | ''
@@ -14,6 +15,7 @@ export type CatalogQuery = {
 
 export function searchCatalog(query: CatalogQuery): Promise<SpringPage<CatalogItem>> {
   const params = new URLSearchParams()
+  if (query.city) params.set('city', query.city)
   if (query.q) params.set('q', query.q)
   if (query.category) params.set('category', query.category)
   if (query.area) params.set('area', query.area)

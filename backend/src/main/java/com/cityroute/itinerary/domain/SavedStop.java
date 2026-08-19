@@ -30,6 +30,9 @@ public class SavedStop {
     @JoinColumn(name = "itinerary_id")
     private SavedItinerary itinerary;
 
+    @Column(name = "day_index", nullable = false)
+    private int dayIndex;
+
     @Column(nullable = false)
     private int seq;
 
@@ -59,4 +62,19 @@ public class SavedStop {
 
     @Column(name = "stay_minutes", nullable = false)
     private int stayMinutes;
+
+    @Column(length = 30)
+    private String category;
+
+    @Column(name = "travel_mode", nullable = false, length = 20)
+    private String travelMode = "WALK";
+
+    @Column(length = 1000)
+    private String description;
+
+    @Column(name = "include_reason", length = 40)
+    private String includeReason;
+
+    @Column(name = "include_detail", length = 400)
+    private String includeDetail;
 }

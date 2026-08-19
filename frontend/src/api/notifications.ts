@@ -1,8 +1,12 @@
 import { api } from './client'
-import type { UserNotification } from './types'
+import type { CityId, CityDisruption, UserNotification } from './types'
 
 export function listNotifications(): Promise<UserNotification[]> {
   return api('/api/notifications')
+}
+
+export function listDisruptions(city: CityId): Promise<CityDisruption[]> {
+  return api(`/api/disruptions?city=${encodeURIComponent(city)}`)
 }
 
 export function unreadNotificationCount(): Promise<{ unread: number }> {

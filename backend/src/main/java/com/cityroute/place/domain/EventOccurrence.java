@@ -31,6 +31,10 @@ public class EventOccurrence {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private City city = City.DUBLIN;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "place_id")
     private Place place;
@@ -73,6 +77,12 @@ public class EventOccurrence {
     @Column(nullable = false)
     private int priority;
 
+    @Column(name = "repeats_daily", nullable = false)
+    private boolean repeatsDaily = false;
+
+    @Column(name = "series_ends_at")
+    private Instant seriesEndsAt;
+
     public EventOccurrence(Place place,
                            String name,
                            PlaceCategory category,
@@ -87,6 +97,7 @@ public class EventOccurrence {
                            String description,
                            int priority) {
         this.place = place;
+        this.city = place != null && place.getCity() != null ? place.getCity() : City.DUBLIN;
         this.name = name;
         this.category = category;
         this.area = area;
@@ -113,6 +124,11 @@ public class EventOccurrence {
     }
 
     public boolean occursOn(LocalDate date, ZoneId zone) {
-        return LocalDate.ofInstant(startsAt, zone).equals(date);
+        LocalDate start = LocalDate.ofInstant(startsAt, zone);
+        if (!repeatsDaily) {
+            return start.equals(date);
+        }
+        LocalDate end = seriesEndsAt == null ? start : LocalDate.ofInstant(seriesEndsAt, zone);
+        return !date.isBefore(start) && !date.isAfter(end);
     }
 }

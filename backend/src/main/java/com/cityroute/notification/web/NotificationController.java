@@ -48,6 +48,8 @@ public class NotificationController {
     public record NotificationJson(
             Long id,
             Long itineraryId,
+            String itineraryTitle,
+            String city,
             String type,
             String channel,
             String title,
@@ -60,6 +62,8 @@ public class NotificationController {
             return new NotificationJson(
                     row.getId(),
                     row.getItineraryId(),
+                    extractField(row.getPayloadJson(), "itineraryTitle"),
+                    extractField(row.getPayloadJson(), "city"),
                     row.getType(),
                     row.getChannel(),
                     row.getTitle(),
@@ -67,6 +71,32 @@ public class NotificationController {
                     row.getGeneratedBy(),
                     row.getReadAt(),
                     row.getCreatedAt());
+        }
+
+        private static String extractField(String payloadJson, String field) {
+            if (payloadJson == null) {
+                return null;
+            }
+            String marker = "\"" + field + "\":\"";
+            int start = payloadJson.indexOf(marker);
+            if (start < 0) {
+                return null;
+            }
+            start += marker.length();
+            StringBuilder out = new StringBuilder();
+            for (int i = start; i < payloadJson.length(); i++) {
+                char ch = payloadJson.charAt(i);
+                if (ch == '\\' && i + 1 < payloadJson.length()) {
+                    out.append(payloadJson.charAt(i + 1));
+                    i++;
+                    continue;
+                }
+                if (ch == '"') {
+                    break;
+                }
+                out.append(ch);
+            }
+            return out.isEmpty() ? null : out.toString();
         }
     }
 }

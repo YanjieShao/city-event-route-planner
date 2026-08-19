@@ -15,4 +15,6 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
     boolean existsByDedupeKey(String dedupeKey);
 
     Optional<UserNotification> findByIdAndUserId(Long id, Long userId);
+
+    void deleteByItineraryId(Long itineraryId);
 }

@@ -1,6 +1,7 @@
 package com.cityroute.notification.impact;
 
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -39,11 +40,22 @@ class DisruptionMatcherTest {
     }
 
     @Test
-    void transitOutageMissesADifferentNeighbourhood() {
+    void transitOutageMissesADifferentNeighbourhoodOnFoot() {
         VisitedStop kilmainham = new VisitedStop("place:4", "Kilmainham Gaol", Area.KILMAINHAM);
         DisruptionFact luas = fact("luas-green-line", DisruptionType.TRANSIT, Area.GRAFTON, 15);
 
         assertThat(matcher.match(DAY_START, DAY_END, List.of(kilmainham), List.of(luas))).isEmpty();
+    }
+
+    @Test
+    void transitOutageHitsWhenTheLegUsedTransit() {
+        VisitedStop kilmainham = new VisitedStop("place:4", "Kilmainham Gaol", Area.KILMAINHAM, true);
+        DisruptionFact luas = fact("luas-green-line", DisruptionType.TRANSIT, Area.GRAFTON, 15);
+
+        List<DisruptionImpact> hits = matcher.match(DAY_START, DAY_END, List.of(kilmainham), List.of(luas));
+
+        assertThat(hits).singleElement().extracting(DisruptionImpact::extraWalkMinutes).isEqualTo(15);
+        assertThat(hits.getFirst().affectedStops()).extracting(VisitedStop::name).containsExactly("Kilmainham Gaol");
     }
 
     @Test
@@ -52,6 +64,7 @@ class DisruptionMatcherTest {
         DisruptionFact later = new DisruptionFact(
                 "night-works",
                 DisruptionType.ROAD_CLOSURE,
+                City.DUBLIN,
                 Area.TEMPLE_BAR,
                 Instant.parse("2026-08-18T00:00:00Z"),
                 Instant.parse("2026-08-18T06:00:00Z"),
@@ -73,6 +86,7 @@ class DisruptionMatcherTest {
         return new DisruptionFact(
                 key,
                 type,
+                City.DUBLIN,
                 area,
                 Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2027-12-31T00:00:00Z"),

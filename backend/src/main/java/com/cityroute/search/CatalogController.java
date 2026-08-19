@@ -1,6 +1,7 @@
 package com.cityroute.search;
 
 import com.cityroute.place.domain.Area;
+import com.cityroute.place.domain.City;
 import com.cityroute.place.domain.PlaceCategory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -26,6 +27,7 @@ public class CatalogController {
 
     @GetMapping
     public PageResponse<CatalogItem> list(
+            @RequestParam(required = false) City city,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) PlaceCategory category,
             @RequestParam(required = false) Area area,
@@ -35,7 +37,7 @@ public class CatalogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         Pageable pageable = PageRequest.of(page, Math.min(size, 100));
-        return PageResponse.of(search.search(q, category, area, free, openOn, sort, pageable));
+        return PageResponse.of(search.search(q, city, category, area, free, openOn, sort, pageable));
     }
 
     public record PageResponse<T>(List<T> content, long totalElements, int totalPages, int number, int size) {

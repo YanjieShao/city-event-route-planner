@@ -4,9 +4,10 @@ import com.cityroute.itinerary.domain.SavedItinerary;
 import com.cityroute.itinerary.domain.SavedSkip;
 import com.cityroute.itinerary.domain.SavedStop;
 import com.cityroute.itinerary.service.ItineraryService;
-import com.cityroute.plan.service.PlanService;
-import com.cityroute.plan.solver.GeoPoint;
+import com.cityroute.place.domain.City;
+import com.cityroute.place.domain.PlaceCategory;
 import com.cityroute.plan.solver.OptimizationMode;
+import com.cityroute.plan.web.PlanController;
 import com.cityroute.plan.web.PlanController.LatLng;
 import com.cityroute.plan.web.PlanController.PlanRequestBody;
 import jakarta.validation.Valid;
@@ -25,9 +26,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 @RestController
 @RequestMapping("/api/itineraries")
@@ -52,17 +52,7 @@ public class ItineraryController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ItineraryResponse save(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SaveRequest request) {
-        PlanRequestBody plan = request.plan();
-        PlanService.PlanCommand command = new PlanService.PlanCommand(
-                plan.origin() == null ? GeoPoint.GRAFTON_STREET : new GeoPoint(plan.origin().lat(), plan.origin().lng()),
-                plan.startAt(),
-                plan.latestReturnAt(),
-                plan.candidateIds() == null ? List.of() : plan.candidateIds(),
-                plan.preferredCategories() == null ? Set.of() : plan.preferredCategories(),
-                plan.maxLegWalkMinutes() == null ? 0 : plan.maxLegWalkMinutes(),
-                plan.stayOverrides() == null ? Map.of() : plan.stayOverrides(),
-                plan.mode());
-        return ItineraryResponse.detail(itineraries.save(userId(jwt), request.title(), command));
+        return ItineraryResponse.detail(itineraries.save(userId(jwt), request.title(), PlanController.toCommand(request.plan())));
     }
 
     @DeleteMapping("/{id}")
@@ -85,42 +75,63 @@ public class ItineraryController {
             Long id,
             String title,
             String status,
+            City city,
             LatLng origin,
+            String originName,
             Instant startAt,
             Instant latestReturnAt,
+            int dayCount,
             OptimizationMode mode,
             int score,
             int walkMinutes,
             String explanation,
             String generatedBy,
             Instant createdAt,
+            List<DayJson> days,
             List<StopJson> stops,
             List<SkipJson> skipped
     ) {
         static ItineraryResponse summary(SavedItinerary saved) {
-            return new ItineraryResponse(
-                    saved.getId(), saved.getTitle(), saved.getStatus().name(),
-                    new LatLng(saved.getOriginLat(), saved.getOriginLng()),
-                    saved.getStartAt(), saved.getLatestReturnAt(), saved.getOptimizationMode(),
-                    saved.getScore(), saved.getWalkMinutes(),
-                    saved.getExplanation(), saved.getGeneratedBy(), saved.getCreatedAt(),
-                    saved.getStops().stream().map(StopJson::from).toList(),
-                    List.of());
+            return from(saved, false);
         }
 
         static ItineraryResponse detail(SavedItinerary saved) {
+            return from(saved, true);
+        }
+
+        private static ItineraryResponse from(SavedItinerary saved, boolean withSkips) {
+            List<StopJson> stops = saved.getStops().stream()
+                    .sorted(Comparator.comparingInt(SavedStop::getDayIndex).thenComparingInt(SavedStop::getSeq))
+                    .map(StopJson::from)
+                    .toList();
             return new ItineraryResponse(
                     saved.getId(), saved.getTitle(), saved.getStatus().name(),
+                    saved.getCity(),
                     new LatLng(saved.getOriginLat(), saved.getOriginLng()),
-                    saved.getStartAt(), saved.getLatestReturnAt(), saved.getOptimizationMode(),
+                    saved.getOriginName(),
+                    saved.getStartAt(), saved.getLatestReturnAt(), saved.getDayCount(),
+                    saved.getOptimizationMode(),
                     saved.getScore(), saved.getWalkMinutes(),
                     saved.getExplanation(), saved.getGeneratedBy(), saved.getCreatedAt(),
-                    saved.getStops().stream().map(StopJson::from).toList(),
-                    saved.getSkips().stream().map(SkipJson::from).toList());
+                    DayJson.group(stops),
+                    stops,
+                    withSkips ? saved.getSkips().stream().map(SkipJson::from).toList() : List.of());
+        }
+    }
+
+    public record DayJson(int dayIndex, List<StopJson> stops) {
+        static List<DayJson> group(List<StopJson> stops) {
+            return stops.stream()
+                    .map(StopJson::dayIndex)
+                    .distinct()
+                    .sorted()
+                    .map(index -> new DayJson(index, stops.stream().filter(stop -> stop.dayIndex() == index).toList()))
+                    .toList();
         }
     }
 
     public record StopJson(
+            int dayIndex,
             String candidateId,
             String name,
             double lat,
@@ -129,18 +140,36 @@ public class ItineraryController {
             Instant departAt,
             int walkMinutes,
             int waitMinutes,
-            int stayMinutes
+            int stayMinutes,
+            String category,
+            String travelMode,
+            String description,
+            String includeReason,
+            String includeDetail
     ) {
         static StopJson from(SavedStop stop) {
-            return new StopJson(stop.getCandidateId(), stop.getName(), stop.getLat(), stop.getLng(),
+            return new StopJson(stop.getDayIndex(), stop.getCandidateId(), stop.getName(), stop.getLat(), stop.getLng(),
                     stop.getArriveAt(), stop.getDepartAt(), stop.getWalkMinutes(), stop.getWaitMinutes(),
-                    stop.getStayMinutes());
+                    stop.getStayMinutes(),
+                    stop.getCategory(),
+                    stop.getTravelMode(),
+                    stop.getDescription(),
+                    stop.getIncludeReason(),
+                    stop.getIncludeDetail());
         }
     }
 
-    public record SkipJson(String candidateId, String name, String reason, String detail) {
+    public record SkipJson(String candidateId, String name, String reason, String detail, PlaceCategory category) {
         static SkipJson from(SavedSkip skip) {
-            return new SkipJson(skip.getCandidateId(), skip.getName(), skip.getReason(), skip.getDetail());
+            PlaceCategory category = null;
+            if (skip.getCategory() != null && !skip.getCategory().isBlank()) {
+                try {
+                    category = PlaceCategory.valueOf(skip.getCategory());
+                } catch (IllegalArgumentException ignored) {
+                    category = null;
+                }
+            }
+            return new SkipJson(skip.getCandidateId(), skip.getName(), skip.getReason(), skip.getDetail(), category);
         }
     }
 }

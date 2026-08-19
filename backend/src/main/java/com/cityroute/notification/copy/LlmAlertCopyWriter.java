@@ -15,10 +15,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.stream.Collectors;
 
 /**
- * Phrases a disruption SMS from matcher numbers. Prompt forbids inventing
+ * Phrases a disruption alert from matcher numbers. Prompt forbids inventing
  * minutes or stop names. Falls back to the template when the key is blank.
  */
 @Component
@@ -37,8 +39,17 @@ public class LlmAlertCopyWriter implements AlertCopyWriter {
     }
 
     @Override
-    public AlertCopy write(String itineraryTitle, String destination, DisruptionImpact impact) {
-        AlertCopy fallback = template.write(itineraryTitle, destination, impact);
+    public AlertCopy write(String itineraryTitle, Instant dayStart, String destination, DisruptionImpact impact) {
+        return write(itineraryTitle, dayStart, destination, impact, ZoneId.of("Europe/Dublin"));
+    }
+
+    @Override
+    public AlertCopy write(String itineraryTitle,
+                           Instant dayStart,
+                           String destination,
+                           DisruptionImpact impact,
+                           ZoneId zone) {
+        AlertCopy fallback = template.write(itineraryTitle, dayStart, destination, impact, zone);
         String apiKey = properties.llm().apiKey();
         if (apiKey == null || apiKey.isBlank()) {
             return fallback;
@@ -49,7 +60,7 @@ public class LlmAlertCopyWriter implements AlertCopyWriter {
                     """.formatted(
                     properties.llm().model(),
                     json(systemPrompt()),
-                    json(userPrompt(itineraryTitle, destination, impact)));
+                    json(userPrompt(itineraryTitle, dayStart, impact)));
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(properties.llm().baseUrl() + "/chat/completions"))
                     .timeout(properties.llm().timeout())
@@ -73,20 +84,20 @@ public class LlmAlertCopyWriter implements AlertCopyWriter {
     }
 
     private static String systemPrompt() {
-        return "Write one short SMS about a Dublin walking-day disruption. "
-                + "Use only the numbers and stop names in the user message. "
-                + "Do not invent minutes, streets, or extra stops. English.";
+        return "Write one short in-app alert about a disruption that may affect a planned city trip. "
+                + "Use only the numbers, date, and stop names in the user message. "
+                + "Do not invent minutes, streets, extra stops, or phone numbers. English.";
     }
 
-    private static String userPrompt(String itineraryTitle, String destination, DisruptionImpact impact) {
+    private static String userPrompt(String itineraryTitle, Instant dayStart, DisruptionImpact impact) {
         String stops = impact.affectedStops().stream()
                 .map(VisitedStop::name)
                 .collect(Collectors.joining(", "));
         return "Title: " + impact.disruption().title()
                 + ". Extra walk minutes: " + impact.extraWalkMinutes()
+                + ". Day: " + dayStart
                 + ". Itinerary: " + itineraryTitle
                 + ". Affected stops: " + stops
-                + ". SMS destination: " + destination
                 + ". Type: " + impact.disruption().type();
     }
 

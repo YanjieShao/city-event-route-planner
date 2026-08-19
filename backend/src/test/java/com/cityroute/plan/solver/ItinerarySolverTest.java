@@ -39,6 +39,22 @@ class ItinerarySolverTest {
     }
 
     @Test
+    void aLongHotelCommuteCountsBeforeDoorWait() {
+        ItinerarySolver far = new ItinerarySolver(new FixedTravelTimeEstimator(Duration.ofMinutes(90)));
+        Instant start = utc(2026, 8, 17, 9, 0);
+        StopCandidate market = candidate("place:1", "Market", PlaceCategory.FOOD, "place:1", NEAR,
+                45, 5, window(utc(2026, 8, 17, 11, 0), utc(2026, 8, 17, 17, 0)));
+
+        ItineraryPlan plan = far.solve(request(start, utc(2026, 8, 17, 18, 0), List.of(market)));
+
+        PlannedStop stop = plan.stops().getFirst();
+        assertThat(stop.walkMinutes()).isEqualTo(90);
+        assertThat(stop.arriveAt()).isEqualTo(utc(2026, 8, 17, 10, 30));
+        assertThat(stop.waitMinutes()).isEqualTo(30);
+        assertThat(stop.departAt()).isEqualTo(utc(2026, 8, 17, 11, 45));
+    }
+
+    @Test
     void stayThatCannotFinishBeforeCloseIsSkipped() {
         Instant start = utc(2026, 8, 17, 9, 0);
         StopCandidate tight = candidate("place:1", "Tiny hours", PlaceCategory.MUSEUM, "place:1", NEAR,
@@ -133,9 +149,10 @@ class ItinerarySolverTest {
         StopCandidate far = candidate("place:howth", "Howth", PlaceCategory.LANDMARK, "place:howth",
                 new GeoPoint(53.39, -6.06), 45, 2,
                 window(utc(2026, 8, 17, 8, 0), utc(2026, 8, 17, 20, 0)));
+        ItinerarySolver longHop = new ItinerarySolver(new FixedTravelTimeEstimator(Duration.ofMinutes(150)));
 
-        ItineraryPlan plan = solver.solve(new PlanRequest(
-                ORIGIN, start, utc(2026, 8, 17, 18, 0), List.of(far), Set.of(), 5, null));
+        ItineraryPlan plan = longHop.solve(new PlanRequest(
+                ORIGIN, start, utc(2026, 8, 17, 18, 0), List.of(far), Set.of(), 45, null));
 
         assertThat(plan.stops()).isEmpty();
         assertThat(plan.skipped()).extracting(SkippedStop::reason).contains(SkipReason.TOO_FAR);

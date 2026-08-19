@@ -11,9 +11,10 @@ import com.cityroute.itinerary.domain.SavedStop;
 import com.cityroute.itinerary.repository.SavedItineraryRepository;
 import com.cityroute.notification.service.DisruptionAlertService;
 import com.cityroute.plan.service.PlanService;
-import com.cityroute.plan.solver.ItineraryPlan;
+import com.cityroute.plan.solver.DayPlan;
 import com.cityroute.plan.solver.PlannedStop;
 import com.cityroute.plan.solver.SkippedStop;
+import com.cityroute.plan.solver.TripPlan;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,7 +48,7 @@ public class ItineraryService {
         UserAccount user = users.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED, "Unknown user"));
         PlanService.PlanResult result = plans.plan(command);
-        SavedItinerary saved = itineraries.save(fromPlan(user, title, result));
+        SavedItinerary saved = itineraries.save(fromPlan(user, title, result, command.originName()));
         alerts.notifyFor(saved);
         return saved;
     }
@@ -71,43 +72,57 @@ public class ItineraryService {
         itineraries.delete(saved);
     }
 
-    private SavedItinerary fromPlan(UserAccount user, String title, PlanService.PlanResult result) {
-        ItineraryPlan plan = result.plan();
+    private SavedItinerary fromPlan(UserAccount user, String title, PlanService.PlanResult result, String originName) {
+        TripPlan trip = result.trip();
         SavedItinerary saved = new SavedItinerary();
         saved.setUser(user);
-        saved.setTitle(title == null || title.isBlank() ? defaultTitle(plan) : title);
+        saved.setCity(trip.city());
+        saved.setTitle(title == null || title.isBlank() ? defaultTitle(trip) : title);
         saved.setStatus(ItineraryStatus.SAVED);
-        saved.setOriginLat(plan.origin().lat());
-        saved.setOriginLng(plan.origin().lng());
-        saved.setStartAt(plan.startAt());
-        saved.setLatestReturnAt(plan.latestReturnAt());
-        saved.setOptimizationMode(plan.mode());
-        saved.setScore(plan.score());
-        saved.setWalkMinutes(plan.totalWalkMinutes());
+        saved.setOriginLat(trip.origin().lat());
+        saved.setOriginLng(trip.origin().lng());
+        saved.setOriginName(originName == null || originName.isBlank()
+                ? trip.city().originName()
+                : originName.trim());
+        saved.setStartAt(trip.days().isEmpty() ? Instant.now(clock) : trip.days().getFirst().startAt());
+        saved.setLatestReturnAt(trip.days().isEmpty() ? Instant.now(clock) : trip.days().getLast().latestReturnAt());
+        saved.setDayCount(trip.dayCount());
+        saved.setOptimizationMode(trip.mode());
+        saved.setScore(trip.score());
+        saved.setWalkMinutes(trip.totalWalkMinutes());
         saved.setExplanation(result.explanation().content());
         saved.setGeneratedBy(result.explanation().generatedBy());
         saved.setCreatedAt(Instant.now(clock));
         int seq = 0;
-        for (PlannedStop stop : plan.stops()) {
-            SavedStop row = new SavedStop();
-            row.setItinerary(saved);
-            row.setSeq(seq++);
-            row.setCandidateId(stop.candidateId());
-            row.setName(stop.name());
-            row.setLat(stop.point().lat());
-            row.setLng(stop.point().lng());
-            row.setArriveAt(stop.arriveAt());
-            row.setDepartAt(stop.departAt());
-            row.setWalkMinutes(stop.walkMinutes());
-            row.setWaitMinutes(stop.waitMinutes());
-            row.setStayMinutes(stop.stayMinutes());
-            saved.getStops().add(row);
+        for (DayPlan day : trip.days()) {
+            for (PlannedStop stop : day.stops()) {
+                SavedStop row = new SavedStop();
+                row.setItinerary(saved);
+                row.setDayIndex(day.dayIndex());
+                row.setSeq(seq++);
+                row.setCandidateId(stop.candidateId());
+                row.setName(stop.name());
+                row.setLat(stop.point().lat());
+                row.setLng(stop.point().lng());
+                row.setArriveAt(stop.arriveAt());
+                row.setDepartAt(stop.departAt());
+                row.setWalkMinutes(stop.walkMinutes());
+                row.setWaitMinutes(stop.waitMinutes());
+                row.setStayMinutes(stop.stayMinutes());
+                row.setCategory(stop.category() == null ? null : stop.category().name());
+                row.setTravelMode(stop.travelMode() == null ? "WALK" : stop.travelMode().name());
+                row.setDescription(stop.description());
+                row.setIncludeReason(stop.includeReason() == null ? null : stop.includeReason().name());
+                row.setIncludeDetail(stop.includeDetail());
+                saved.getStops().add(row);
+            }
         }
-        for (SkippedStop skip : plan.skipped()) {
+        for (SkippedStop skip : trip.skipped()) {
             SavedSkip row = new SavedSkip();
             row.setItinerary(saved);
             row.setCandidateId(skip.candidateId());
             row.setName(skip.name());
+            row.setCategory(skip.category() == null ? null : skip.category().name());
             row.setReason(skip.reason().name());
             row.setDetail(skip.detail());
             saved.getSkips().add(row);
@@ -115,10 +130,8 @@ public class ItineraryService {
         return saved;
     }
 
-    private static String defaultTitle(ItineraryPlan plan) {
-        if (plan.stops().isEmpty()) {
-            return "Empty Dublin day";
-        }
-        return plan.stops().getFirst().name() + " day";
+    private static String defaultTitle(TripPlan trip) {
+        String span = trip.dayCount() == 1 ? "day trip" : trip.dayCount() + "-day trip";
+        return trip.city().displayName() + " " + span;
     }
 }

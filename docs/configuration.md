@@ -41,13 +41,17 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21
 | --- | --- | --- |
 | `CR_JWT_SECRET` | dev string in `application.yml` | HMAC secret, ≥ 32 bytes |
 | `CR_CORS_ORIGINS` | `http://localhost:5173` | Allowed browser origins |
-| `CR_SEED_ENABLED` | `true` | Write Dublin catalog + incidents when tables are empty |
+| `CR_SEED_ENABLED` | `true` | Write city catalogs + incidents when that city’s tables are empty |
 | `CR_OSM_ENABLED` | `false` | Call Overpass and insert extra POIs |
 | `CR_OVERPASS_URL` | `https://overpass-api.de/api/interpreter` | Overpass endpoint |
+| `CR_GEOCODE_ENABLED` | `true` | Hotel / address lookup via OSM Nominatim (`GET /api/stays`) |
+| `CR_NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Nominatim search endpoint |
 | `OPENAI_API_KEY` | empty | Blank → template copy for briefings and SMS |
 | `CR_LLM_BASE_URL` | `https://api.openai.com/v1` | Chat completions host |
 | `CR_LLM_MODEL` | `gpt-4o-mini` | Model id |
 | `SPRING_DATASOURCE_*` | localhost:3307 / `cityroute` | Set by the `api` Compose service to `mysql:3306` |
 
-Integration tests force `cityroute.seed.enabled=false`, OSM off, and a
-blank LLM key via `@TestPropertySource`. Do not rely on a clean shell.
+Integration tests force `cityroute.seed.enabled=false`, OSM off, geocode
+off, and a blank LLM key via `@TestPropertySource`. Do not rely on a
+clean shell. Unit tests parse Nominatim JSON fixtures; they do not call
+the live search API.

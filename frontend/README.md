@@ -14,8 +14,8 @@ npm run build
 | Route | Page |
 | --- | --- |
 | `/` | Explore / search |
-| `/plan` | Generate a day, switch optimisation mode |
-| `/saved`, `/saved/:id` | Saved itineraries (signed in) |
+| `/plan` | Multi-day stay: **Leave from** typeahead (hotel / meeting point, changeable), must-sees, leftover hours, map left / itinerary right |
+| `/saved`, `/saved/:id` | Saved trips (signed in) |
 | `/alerts` | Disruption inbox (signed in) |
 | `/login`, `/register` | Auth |
 
