@@ -192,7 +192,7 @@ export function PlanPage() {
             Leave at
             <input type="time" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
           </label>
-          <OriginPicker city={city} catalog={items} origin={origin} onChange={updateOrigin} />
+          <OriginPicker city={city} origin={origin} onChange={updateOrigin} />
           <label>
             Back by
             <input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />

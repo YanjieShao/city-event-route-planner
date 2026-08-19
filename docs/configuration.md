@@ -46,7 +46,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21
 | `CR_SEED_ENABLED` | `true` | Write city catalogs + incidents when that city’s tables are empty |
 | `CR_OSM_ENABLED` | `false` | Call Overpass and insert extra POIs |
 | `CR_OVERPASS_URL` | `https://overpass-api.de/api/interpreter` | Overpass endpoint |
-| `CR_GEOCODE_ENABLED` | `true` | Hotel / address lookup via OSM Nominatim (`GET /api/stays`) |
+| `CR_GEOCODE_ENABLED` | `true` | Extra Nominatim hotel/address hits on `GET /api/stays` after two typed characters. Seeded named hotels are always returned |
 | `CR_NOMINATIM_URL` | `https://nominatim.openstreetmap.org/search` | Nominatim search endpoint |
 | `OPENAI_API_KEY` | empty | Blank → template copy for briefings and SMS |
 | `CR_LLM_BASE_URL` | `https://api.openai.com/v1` | Chat completions host |

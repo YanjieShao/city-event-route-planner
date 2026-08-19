@@ -20,8 +20,9 @@ docker compose -f docker-compose.yml -f docker-compose.app.yml up --build
 ```
 
 Open http://localhost. The first start writes city catalogues when the
-tables are empty. Later starts skip seeding. Hotel typeahead needs outbound
-HTTPS to OSM Nominatim (`CR_GEOCODE_ENABLED=true`).
+tables are empty. Later starts skip seeding. Leave-from hotels come from the
+seeded named list; extra Nominatim hits need outbound HTTPS
+(`CR_GEOCODE_ENABLED=true`).
 
 `docker-compose.app.yml` points JDBC at the Compose `mysql` service and sets
 `CR_CORS_ORIGINS` to `http://localhost` for the nginx UI on port 80.

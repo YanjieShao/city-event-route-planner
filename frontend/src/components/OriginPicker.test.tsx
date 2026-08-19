@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CatalogItem, CityInfo } from '../api/types'
+import type { CityInfo } from '../api/types'
 import { cityMeetingPoint, type StoredOrigin } from '../city/originStore'
 import { OriginPicker } from './OriginPicker'
 
@@ -18,26 +18,6 @@ const DUBLIN: CityInfo = {
   transitName: 'Luas',
 }
 
-const trinity: CatalogItem = {
-  id: 'place:1',
-  kind: 'PLACE',
-  city: 'DUBLIN',
-  name: 'Trinity College',
-  category: 'LANDMARK',
-  area: 'CENTRE',
-  lat: 53.3439,
-  lng: -6.2546,
-  description: '',
-  free: true,
-  admissionEur: null,
-  stayMinutes: 45,
-  priority: 5,
-  locationKey: 'trinity',
-  hours: [],
-  startsAt: null,
-  endsAt: null,
-}
-
 function Harness({ onSubmit }: { onSubmit?: () => void }) {
   const [origin, setOrigin] = useState<StoredOrigin>(cityMeetingPoint(DUBLIN))
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
@@ -49,7 +29,7 @@ function Harness({ onSubmit }: { onSubmit?: () => void }) {
           onSubmit?.()
         }}
       >
-        <OriginPicker city={DUBLIN} catalog={[trinity]} origin={origin} onChange={setOrigin} />
+        <OriginPicker city={DUBLIN} origin={origin} onChange={setOrigin} />
         <p>Current: {origin.name}</p>
         <button type="submit">Build trip</button>
       </form>
@@ -64,7 +44,10 @@ describe('OriginPicker', () => {
       vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
-        text: async () => '[]',
+        text: async () => JSON.stringify([
+          { name: 'The Merrion Hotel', lat: 53.3384, lng: -6.2526 },
+          { name: 'The Shelbourne', lat: 53.3389, lng: -6.2564 },
+        ]),
       }),
     )
   })
@@ -74,25 +57,26 @@ describe('OriginPicker', () => {
     vi.unstubAllGlobals()
   })
 
-  it('lets a stay be picked from the list and then changed again', () => {
+  it('lets a named hotel be picked from the list and then changed again', async () => {
     render(<Harness />)
     const input = screen.getByLabelText('Leave from')
     fireEvent.focus(input)
-    fireEvent.click(screen.getByRole('button', { name: /Trinity College/ }))
-    expect(screen.getByText('Current: Trinity College')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /The Merrion Hotel/ }))
+    expect(screen.getByText('Current: The Merrion Hotel')).toBeInTheDocument()
     fireEvent.focus(input)
     fireEvent.click(screen.getByRole('button', { name: /Reset to Grafton Street/ }))
     expect(screen.getByText('Current: Grafton Street')).toBeInTheDocument()
   })
 
-  it('does not submit the plan form when Enter picks a matching stay', () => {
+  it('does not submit the plan form when Enter picks a matching hotel', async () => {
     const onSubmit = vi.fn()
     render(<Harness onSubmit={onSubmit} />)
     const input = screen.getByLabelText('Leave from')
     fireEvent.focus(input)
-    fireEvent.change(input, { target: { value: 'Trinity' } })
+    fireEvent.change(input, { target: { value: 'Merrion' } })
+    await screen.findByRole('button', { name: /The Merrion Hotel/ })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(screen.getByText('Current: Trinity College')).toBeInTheDocument()
+    expect(screen.getByText('Current: The Merrion Hotel')).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 })

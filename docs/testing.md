@@ -29,8 +29,8 @@ npm run lint     # oxlint
 ```
 
 Stay typeahead is covered by `staySuggestions` / `originStore` unit tests and
-`OriginPicker` (pick a stay, change it, Enter does not submit Build trip).
-Hotel lookup against live Nominatim is not part of the suite.
+`OriginPicker` (pick a named hotel, change it, Enter does not submit Build trip).
+`GET /api/stays` in tests returns the seeded hotel list with Nominatim off.
 
 There is no Playwright suite in this repo (P1 already has a Playwright
 main-path; oxlint here is the accepted lint, same as the teacher allowed

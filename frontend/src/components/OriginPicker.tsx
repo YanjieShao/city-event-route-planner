@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchStays } from '../api/stays'
-import type { CatalogItem, CityInfo } from '../api/types'
+import type { CityInfo } from '../api/types'
 import { type StoredOrigin } from '../city/originStore'
 import {
   localStaySuggestions,
+  meetingPointSuggestion,
   mergeStaySuggestions,
   remoteStaySuggestions,
   suggestionToOrigin,
@@ -13,12 +14,10 @@ import {
 
 export function OriginPicker({
   city,
-  catalog,
   origin,
   onChange,
 }: {
   city: CityInfo
-  catalog: CatalogItem[]
   origin: StoredOrigin
   onChange: (next: StoredOrigin) => void
 }) {
@@ -42,11 +41,11 @@ export function OriginPicker({
   }, [origin.name])
 
   const searchText = text.trim() === origin.name.trim() ? '' : text
-  const local = useMemo(() => localStaySuggestions(searchText, city, catalog), [searchText, city, catalog])
+  const local = useMemo(() => localStaySuggestions(searchText, city), [searchText, city])
   const remoteQuery = useQuery({
     queryKey: ['stays', city.id, searchText.trim()],
     queryFn: () => searchStays(city.id, searchText.trim()),
-    enabled: open && searchText.trim().length >= 2,
+    enabled: open,
     staleTime: 30_000,
   })
   const options = useMemo(
@@ -95,7 +94,7 @@ export function OriginPicker({
             }
           }
         }}
-        placeholder={`${city.originName} or a hotel`}
+        placeholder="Type a hotel name"
         autoComplete="off"
         aria-autocomplete="list"
         aria-expanded={open}
@@ -115,14 +114,7 @@ export function OriginPicker({
             <li>
               <button
                 type="button"
-                onClick={() => choose({
-                  id: 'city',
-                  name: city.originName,
-                  detail: `City meeting point · ${city.name}`,
-                  lat: city.originLat,
-                  lng: city.originLng,
-                  kind: 'city',
-                })}
+                onClick={() => choose(meetingPointSuggestion(city))}
               >
                 <span>Reset to {city.originName}</span>
                 <span className="muted">City meeting point</span>

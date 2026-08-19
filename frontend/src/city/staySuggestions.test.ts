@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CatalogItem, CityInfo } from '../api/types'
+import type { CityInfo } from '../api/types'
 import { localStaySuggestions, mergeStaySuggestions, remoteStaySuggestions, suggestionToOrigin } from './staySuggestions'
 
 const PRAGUE: CityInfo = {
@@ -14,59 +14,39 @@ const PRAGUE: CityInfo = {
   transitName: 'tram',
 }
 
-const bridge: CatalogItem = {
-  id: 'place:8',
-  kind: 'PLACE',
-  city: 'PRAGUE',
-  name: 'Charles Bridge',
-  category: 'LANDMARK',
-  area: 'OLD_TOWN',
-  lat: 50.086,
-  lng: 14.411,
-  description: '',
-  free: true,
-  admissionEur: null,
-  stayMinutes: 45,
-  priority: 5,
-  locationKey: 'bridge',
-  hours: [],
-  startsAt: null,
-  endsAt: null,
-}
-
 describe('stay suggestions', () => {
-  it('always lists the meeting point and filters the catalogue by name', () => {
-    const rows = localStaySuggestions('charles', PRAGUE, [bridge])
+  it('lists only the meeting point locally, never catalogue sights', () => {
+    const rows = localStaySuggestions('', PRAGUE)
+    expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ name: 'Old Town Square', kind: 'city' })
-    expect(rows.map((row) => row.name)).toContain('Charles Bridge')
-    expect(localStaySuggestions('zzz', PRAGUE, [bridge]).map((row) => row.name)).toEqual(['Old Town Square'])
+    expect(localStaySuggestions('paris', PRAGUE)).toEqual([])
+    expect(localStaySuggestions('old', PRAGUE).map((row) => row.name)).toEqual(['Old Town Square'])
   })
 
-  it('appends geocoded hotels without duplicating a catalogue coordinate', () => {
-    const local = localStaySuggestions('charles', PRAGUE, [bridge])
+  it('appends named hotels without duplicating the meeting-point coordinate', () => {
+    const local = localStaySuggestions('', PRAGUE)
     const remote = remoteStaySuggestions([
-      { name: 'Hotel Paris', lat: 50.0875, lng: 14.426 },
-      { name: 'On the bridge', lat: 50.086, lng: 14.411 },
+      { name: 'Hotel Paris Prague', lat: 50.0876, lng: 14.4272 },
+      { name: 'Square hotel', lat: 50.087, lng: 14.4208 },
     ])
     expect(mergeStaySuggestions(local, remote).map((row) => row.name)).toEqual([
       'Old Town Square',
-      'Charles Bridge',
-      'Hotel Paris',
+      'Hotel Paris Prague',
     ])
   })
 
-  it('maps a suggestion to a stored origin', () => {
+  it('maps a hotel suggestion to a stored origin', () => {
     expect(suggestionToOrigin({
       id: 'search:1',
-      name: 'Hotel Paris',
-      detail: 'Hotel / address',
-      lat: 50.0875,
-      lng: 14.426,
+      name: 'Hotel Paris Prague',
+      detail: 'Hotel',
+      lat: 50.0876,
+      lng: 14.4272,
       kind: 'search',
     })).toEqual({
-      name: 'Hotel Paris',
-      lat: 50.0875,
-      lng: 14.426,
+      name: 'Hotel Paris Prague',
+      lat: 50.0876,
+      lng: 14.4272,
       kind: 'search',
     })
   })

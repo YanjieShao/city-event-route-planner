@@ -57,8 +57,9 @@ Open http://localhost. Do not also run `./mvnw spring-boot:run` — both bind
    page. Filter, open a marker for the intro, add places, then **Plan a
    route for these**.
 3. **Plan** — same list (or leave it empty for an automatic split), set
-   1–5 days, the morning leave time, and **Leave from** (type a hotel or
-   pick the meeting point; you can change it later). Choose leftover
+   1–5 days, the morning leave time, and **Leave from** (type a hotel name
+   such as Hotel Paris Prague, or pick the meeting point; you can change
+   it later). Choose leftover
    packing and whether extras should stay even-by-area, then generate.
 4. Switch **Fit more stops** or **Shorter hops**, generate again.
 5. Read the day tabs. Each hop names the previous point (or the hotel).

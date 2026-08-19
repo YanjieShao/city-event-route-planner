@@ -18,7 +18,7 @@ depend on Spring.
 | --- | --- |
 | `common` | `Clock`, `{code, message, timestamp}` errors |
 | `auth` | Register / login / JWT (Nimbus, not jjwt) |
-| `place` | Four-city seed; `City` enum; `PoiCatalog` port for OSM Overpass; `StayGeocoder` (Nominatim hotel lookup) |
+| `place` | Four-city seed; `City` enum; `PoiCatalog` port for OSM Overpass; `StayGeocoder` (seeded named hotels, optional Nominatim) |
 | `search` | Keyword / category / area / free / open-today, sort, page, `?city=` |
 | `plan` | `ItinerarySolver`, `MultiDayPlanner`, `OptimizationMode`, mixed walk/transit estimator |
 | `itinerary` | Persist a generated stay as `SAVED` (the `DRAFT` enum value is unused). Delete is allowed |
@@ -27,9 +27,10 @@ depend on Spring.
 Time is stored UTC and shown in that city’s timezone (Dublin, Amsterdam,
 Prague, Kyoto — Kyoto uses `Asia/Tokyo`). Each city has its own default
 meeting point (Grafton Street, Dam Square, Old Town Square, Kawaramachi).
-Plan **Leave from** is a typeahead for that meeting point, a catalogue
-place, or a hotel from OSM Nominatim; the map only draws the chosen star,
-it is not how you pick the stay. Catalog prices use the city’s
+Plan **Leave from** is a typeahead for that meeting point or a named hotel
+(seeded list per city; Nominatim can add extra addresses when enabled).
+Catalogue sights are not stays. The map only draws the chosen star; it is
+not how you pick the origin. Catalog prices use the city’s
 currency (`EUR` / `CZK` / `JPY`); the column is still `admission_eur`.
 
 Overpass (`cityroute.osm.enabled`) and Nominatim (`cityroute.geocode.enabled`)

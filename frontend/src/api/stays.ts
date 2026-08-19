@@ -7,10 +7,7 @@ export type StayHit = {
   lng: number
 }
 
-export function searchStays(city: CityId, q: string): Promise<StayHit[]> {
+export function searchStays(city: CityId, q = ''): Promise<StayHit[]> {
   const query = q.trim()
-  if (query.length < 2) {
-    return Promise.resolve([])
-  }
   return api(`/api/stays?city=${encodeURIComponent(city)}&q=${encodeURIComponent(query)}`)
 }

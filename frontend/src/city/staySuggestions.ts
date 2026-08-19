@@ -1,4 +1,4 @@
-import type { CatalogItem, CityInfo } from '../api/types'
+import type { CityInfo } from '../api/types'
 import type { StayHit } from '../api/stays'
 import type { StoredOrigin } from './originStore'
 
@@ -11,13 +11,8 @@ export type StaySuggestion = {
   kind: StoredOrigin['kind']
 }
 
-export function localStaySuggestions(
-  query: string,
-  city: CityInfo,
-  catalog: CatalogItem[],
-): StaySuggestion[] {
-  const needle = query.trim().toLowerCase()
-  const meeting: StaySuggestion = {
+export function meetingPointSuggestion(city: CityInfo): StaySuggestion {
+  return {
     id: 'city',
     name: city.originName,
     detail: `City meeting point · ${city.name}`,
@@ -25,26 +20,22 @@ export function localStaySuggestions(
     lng: city.originLng,
     kind: 'city',
   }
-  const places = catalog
-    .filter((item) => item.kind !== 'EVENT')
-    .filter((item) => needle.length === 0 || item.name.toLowerCase().includes(needle))
-    .slice(0, 8)
-    .map((item) => ({
-      id: item.id,
-      name: item.name,
-      detail: 'In the catalogue',
-      lat: item.lat,
-      lng: item.lng,
-      kind: 'catalog' as const,
-    }))
-  return [meeting, ...places]
+}
+
+export function localStaySuggestions(query: string, city: CityInfo): StaySuggestion[] {
+  const meeting = meetingPointSuggestion(city)
+  const needle = query.trim().toLowerCase()
+  if (needle.length === 0 || meeting.name.toLowerCase().includes(needle)) {
+    return [meeting]
+  }
+  return []
 }
 
 export function remoteStaySuggestions(hits: StayHit[]): StaySuggestion[] {
   return hits.map((hit, index) => ({
     id: `search:${hit.lat},${hit.lng}:${index}`,
     name: hit.name,
-    detail: 'Hotel / address',
+    detail: 'Hotel',
     lat: hit.lat,
     lng: hit.lng,
     kind: 'search' as const,

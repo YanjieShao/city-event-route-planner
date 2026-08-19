@@ -21,11 +21,9 @@ public class StayController {
     }
 
     @GetMapping
-    public List<StayJson> search(@RequestParam City city, @RequestParam String q) {
+    public List<StayJson> search(@RequestParam City city,
+                                 @RequestParam(defaultValue = "") String q) {
         String query = q == null ? "" : q.trim();
-        if (query.length() < 2) {
-            return List.of();
-        }
         return geocoder.search(city, query).stream().map(StayJson::from).toList();
     }
 

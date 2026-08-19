@@ -15,7 +15,7 @@ needs `Authorization: Bearer`.
 | GET | `/api/cities` | Dublin, Amsterdam, Prague, Kyoto (origin, timezone, currency, transit name) |
 | GET | `/api/disruptions` | Query `city`. Seeded notices (no login). Signed-in callers also get `affectedTrips` for saved stays that the matcher hits |
 | GET | `/api/catalog` | Query: `city`, `q`, `category`, `area`, `free`, `openOn`, `sort` (`name` / `stay` / `price` / `priority`), `page`, `size` |
-| GET | `/api/stays` | Hotel / address typeahead. Query `city`, `q` (min 2 chars). OSM Nominatim, bounded to that city. Empty when geocode is off. Not Google Maps |
+| GET | `/api/stays` | Named hotels for that city (empty `q` = full list). Optional extra Nominatim hits when geocode is on and `q` has 2+ characters. Not Google Maps, not catalogue sights |
 | POST | `/api/plans` | `city`, `origin` `{lat,lng}`, `originName` (hotel / meeting point), `startDate`, `dayCount` (1–5), `windowStart` / `windowEnd`, optional `mustSeeIds`, `candidateIds`, `preferredCategories`, `includeBreaks`, `rankingSpareHours`, `frontLoadFill` (leftover fill onto earlier days), `mode`. Legacy `startAt` / `latestReturnAt` still forces one day |
 | GET | `/api/itineraries` | Current user's saved stays |
 | GET | `/api/itineraries/{id}` | Detail + skips |
