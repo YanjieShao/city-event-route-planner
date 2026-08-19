@@ -20,4 +20,5 @@ npm run build
 | `/login`, `/register` | Auth |
 
 The backend must already be running. How to start it is in the root
-[README](../README.md).
+[README](../README.md). A cloud VM serves this build from nginx:
+[docs/deploy.md](../docs/deploy.md).

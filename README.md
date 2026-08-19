@@ -45,9 +45,10 @@ mapped to **3307**.
 | Guest | Can generate a plan |
 | Signed in | Can save a trip and see alerts |
 
-To run the API as an image instead of Maven:
-`docker compose --profile api up --build`. Do not also run
-`./mvnw spring-boot:run` — both bind 8080.
+To run the API and UI as images instead of Maven + Vite:
+`docker compose -f docker-compose.yml -f docker-compose.app.yml up --build`.
+Open http://localhost. Do not also run `./mvnw spring-boot:run` — both bind
+8080. Cloud VM steps: [docs/deploy.md](docs/deploy.md).
 
 ## Walk through
 
@@ -70,7 +71,7 @@ To run the API as an image instead of Maven:
 
 | | |
 | --- | --- |
-| [docs/](docs/README.md) | Solver, alerts, env, tests, HTTP |
+| [docs/](docs/README.md) | Solver, alerts, env, tests, HTTP, deploy |
 | [backend/](backend/README.md) | Spring Boot API |
 | [frontend/](frontend/README.md) | Vite + React map UI |
 

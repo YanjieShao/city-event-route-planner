@@ -18,3 +18,4 @@ with the core jar alone).
 Env and ports: [docs/configuration.md](../docs/configuration.md).
 How to test: [docs/testing.md](../docs/testing.md).
 Packages: [docs/architecture.md](../docs/architecture.md).
+Cloud VM: [docs/deploy.md](../docs/deploy.md).

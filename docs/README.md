@@ -10,4 +10,5 @@ to run the app and walk through a demo.
 | [alerts.md](alerts.md) | Disruption matching and mock SMS |
 | [configuration.md](configuration.md) | Ports, environment variables, Compose |
 | [testing.md](testing.md) | Unit tests, Testcontainers, CI, Jenkins |
+| [deploy.md](deploy.md) | Docker images, GHCR, cloud VM |
 | [api.md](api.md) | HTTP routes and error shape |

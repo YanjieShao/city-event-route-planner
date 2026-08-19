@@ -1,0 +1,33 @@
+# Optional overlay: run the API and nginx UI as images on top of MySQL.
+# Local / VM: docker compose -f docker-compose.yml -f docker-compose.app.yml up --build
+# Needs CR_JWT_SECRET in .env (Compose loads it). UI is nginx on :80.
+
+services:
+  api:
+    build: .
+    image: city-event-route-planner:local
+    container_name: cr-api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/city_route?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC
+      SPRING_DATASOURCE_USERNAME: cityroute
+      SPRING_DATASOURCE_PASSWORD: cityroute
+      CR_JWT_SECRET: ${CR_JWT_SECRET:?set CR_JWT_SECRET in .env}
+      CR_CORS_ORIGINS: ${CR_CORS_ORIGINS:-http://localhost}
+      CR_SEED_ENABLED: ${CR_SEED_ENABLED:-true}
+      CR_OSM_ENABLED: ${CR_OSM_ENABLED:-false}
+      CR_GEOCODE_ENABLED: ${CR_GEOCODE_ENABLED:-true}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    image: city-event-route-web:local
+    container_name: cr-web
+    depends_on:
+      - api
+    ports:
+      - "80:80"

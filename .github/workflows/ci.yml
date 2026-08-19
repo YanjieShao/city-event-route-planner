@@ -2,6 +2,7 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -33,3 +34,41 @@ jobs:
         run: npm test
       - working-directory: frontend
         run: npm run lint
+      - working-directory: frontend
+        run: npm run build
+
+  images:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build application images
+        run: |
+          docker build -t city-event-route-planner:${{ github.sha }} .
+          docker build -t city-event-route-web:${{ github.sha }} frontend
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: [images]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push images to GHCR
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          API=ghcr.io/${OWNER}/city-event-route-planner-api
+          WEB=ghcr.io/${OWNER}/city-event-route-planner-web
+          docker build -t "$API:${{ github.sha }}" -t "$API:latest" .
+          docker build -t "$WEB:${{ github.sha }}" -t "$WEB:latest" frontend
+          docker push "$API:${{ github.sha }}"
+          docker push "$API:latest"
+          docker push "$WEB:${{ github.sha }}"
+          docker push "$WEB:latest"

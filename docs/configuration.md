@@ -9,6 +9,7 @@ reads the process environment. Demo secrets in Compose and
 | What | Where |
 | --- | --- |
 | Vite UI | http://localhost:5173 (proxies `/api` → 8080) |
+| nginx UI (images) | http://localhost (proxies `/api` → API container) |
 | API | http://localhost:8080 |
 | MySQL | localhost **3307** → container 3306 |
 
@@ -16,11 +17,12 @@ reads the process environment. Demo secrets in Compose and
 
 ```bash
 docker compose up -d                         # MySQL only
-docker compose --profile api up --build      # MySQL + API image
+docker compose -f docker-compose.yml -f docker-compose.app.yml up --build
+# MySQL + API image + nginx UI on :80
 ```
 
-The `api` service is on profile `api` so a local `./mvnw spring-boot:run`
-does not fight the container for port 8080.
+The overlay is how a cloud VM runs the app. Laptop demos can keep using
+MySQL from Compose and Maven / Vite from the [README](../README.md).
 
 On Colima, Testcontainers needs both of these (the second is for Ryuk):
 

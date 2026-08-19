@@ -22,12 +22,14 @@ pipeline {
           sh 'npm ci'
           sh 'npm test'
           sh 'npm run lint'
+          sh 'npm run build'
         }
       }
     }
-    stage('Docker image') {
+    stage('Docker images') {
       steps {
         sh 'docker build -t city-event-route-planner:local .'
+        sh 'docker build -t city-event-route-web:local frontend'
       }
     }
   }
