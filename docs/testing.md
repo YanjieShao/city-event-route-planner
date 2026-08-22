@@ -24,13 +24,14 @@ Colima socket variables: [configuration.md](configuration.md).
 From `frontend/`:
 
 ```bash
-npm test         # Vitest + Testing Library
+npm test -- --coverage   # Vitest; `src/api` + `src/auth` (not type-only files); 95% lines
 npm run lint     # oxlint
 ```
 
 Stay typeahead is covered by `staySuggestions` / `originStore` unit tests and
 `OriginPicker` (pick a named hotel, change it, Enter does not submit Build trip).
-`GET /api/stays` in tests returns the seeded hotel list with Nominatim off.
+Those city helpers are not in the coverage gate. `GET /api/stays` in tests
+returns the seeded hotel list with Nominatim off.
 
 There is no Playwright suite in this repo (P1 already has a Playwright
 main-path; oxlint here is the accepted lint, same as the teacher allowed
@@ -39,10 +40,10 @@ Playwright in place of Cypress).
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B verify`,
-`npm ci && npm test && npm run lint && npm run build`, then builds both
+`npm ci && npm test -- --coverage && npm run lint && npm run build`, then builds both
 images. A push to `main` publishes them to GHCR.
 
-The root `Jenkinsfile` is the local-Jenkins path: `./mvnw test`, the same
-frontend commands including `npm run build`, then `docker build` for the
+The root `Jenkinsfile` is the local-Jenkins path: `./mvnw test`, frontend
+`npm test -- --coverage`, lint, `npm run build`, then `docker build` for the
 API and the nginx UI. It does not run Testcontainers (`verify`) and does
 not publish to GHCR.

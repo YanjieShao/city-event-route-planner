@@ -20,7 +20,7 @@ pipeline {
       steps {
         dir('frontend') {
           sh 'npm ci'
-          sh 'npm test'
+          sh 'npm test -- --coverage'
           sh 'npm run lint'
           sh 'npm run build'
         }

@@ -44,6 +44,48 @@ describe('api client', () => {
     })
   })
 
+  it('returns undefined for 204', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        status: 204,
+        ok: true,
+        text: async () => '',
+      }),
+    )
+    await expect(api('/api/itineraries/1', { method: 'DELETE' })).resolves.toBeUndefined()
+  })
+
+  it('treats an empty success body as null', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        text: async () => '',
+      }),
+    )
+    await expect(api('/api/me')).resolves.toBeNull()
+  })
+
+  it('uses a generic code when the error body is empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        status: 500,
+        ok: false,
+        statusText: 'Server Error',
+        text: async () => '',
+      }),
+    )
+    await expect(api('/api/me')).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 'INTERNAL_ERROR',
+      message: 'Server Error',
+      status: 500,
+    })
+  })
+
   it('drops a rejected token', async () => {
     setToken('stale')
     vi.stubGlobal(

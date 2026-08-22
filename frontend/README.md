@@ -6,7 +6,7 @@ Vite + React 19 + TypeScript. Leaflet draws the map. HTTP lives in
 ```bash
 npm install
 npm run dev      # http://localhost:5173, proxies /api → :8080
-npm test
+npm test -- --coverage
 npm run lint
 npm run build
 ```
@@ -19,6 +19,7 @@ npm run build
 | `/alerts` | Disruption inbox (signed in) |
 | `/login`, `/register` | Auth |
 
-The backend must already be running. How to start it is in the root
-[README](../README.md). A cloud VM serves this build from nginx:
-[docs/deploy.md](../docs/deploy.md).
+The API must already be running. How to start it is in the root
+[README](../README.md). Coverage gate: `src/api` and `src/auth`, 95% lines
+(same shape as the ticketing and procurement apps). A cloud VM serves this
+build from nginx: [docs/deploy.md](../docs/deploy.md).
